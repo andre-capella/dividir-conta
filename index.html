@@ -365,7 +365,9 @@ async function testConnection(url, key) {
   // Lê a especificação da API REST (não acessa tabela nenhuma e não
   // conta como tentativa de código): confirma URL/chave válidas e que
   // as funções RPC do schema v2 existem no projeto.
-  const res = await fetch(url + "/rest/v1/", { headers: { apikey: key } });
+  const res = await fetch(url + "/rest/v1/", {
+    headers: { apikey: key, Authorization: "Bearer " + key }
+  });
   if (!res.ok) throw new Error("o Supabase respondeu " + res.status);
   const spec = await res.json().catch(() => null);
   const paths = (spec && spec.paths) || {};
@@ -374,8 +376,9 @@ async function testConnection(url, key) {
 }
 
 $("btn-test").addEventListener("click", async () => {
-  const url = $("cfg-url").value.trim().replace(/\/+$/, "");
-  const key = $("cfg-key").value.trim();
+  // Aceita colar a linha inteira do .env (NOME=valor): fica só o valor.
+  const url = $("cfg-url").value.trim().replace(/^[A-Z0-9_]+\s*=\s*/, "").trim().replace(/\/+$/, "");
+  const key = $("cfg-key").value.trim().replace(/^[A-Z0-9_]+\s*=\s*/, "").trim();
   if (!url || !key) return setMsg("cfg-msg", "Preencha a URL e a chave anon.", false);
   try {
     connect(url, key);
