@@ -362,17 +362,24 @@ function connect(url, key) {
   db = window.supabase.createClient(url, key);
 }
 async function testConnection(url, key) {
-  // Lê a especificação da API REST (não acessa tabela nenhuma e não
-  // conta como tentativa de código): confirma URL/chave válidas e que
-  // as funções RPC do schema v2 existem no projeto.
-  const res = await fetch(url + "/rest/v1/", {
-    headers: { apikey: key, Authorization: "Bearer " + key }
+  // Sonda sem efeito colateral: create_event com nome vazio é recusado
+  // na validação (nome_invalido) antes de gravar qualquer coisa.
+  // Confirma URL/chave válidas e que as funções RPC do schema existem.
+  const res = await fetch(url + "/rest/v1/rpc/create_event", {
+    method: "POST",
+    headers: {
+      apikey: key,
+      Authorization: "Bearer " + key,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ p_name: "" })
   });
-  if (!res.ok) throw new Error("o Supabase respondeu " + res.status);
-  const spec = await res.json().catch(() => null);
-  const paths = (spec && spec.paths) || {};
-  if (!paths["/rpc/get_event"] || !paths["/rpc/create_event"])
+  const body = await res.json().catch(() => null);
+  const msg = (body && (body.message || body.hint || body.code)) || "";
+  if (String(msg).includes("nome_invalido")) return; // conexão OK
+  if (res.status === 404)
     throw new Error("as funções do app não foram encontradas neste projeto");
+  throw new Error("o Supabase respondeu " + res.status + (msg ? " (" + msg + ")" : ""));
 }
 
 $("btn-test").addEventListener("click", async () => {
