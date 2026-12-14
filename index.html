@@ -9,7 +9,7 @@
   :root{
     --bg:#0f172a; --card:#1e293b; --card2:#273449; --text:#f1f5f9; --muted:#94a3b8;
     --accent:#22c55e; --accent2:#16a34a; --danger:#ef4444; --border:#334155;
-    --food:#f59e0b; --drink:#38bdf8;
+    --food:#f59e0b; --drink:#38bdf8; --soft:#f472b6; --misc:#67e8f9;
   }
   *{box-sizing:border-box; margin:0; padding:0;}
   body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); padding:16px; max-width:640px; margin:0 auto;}
@@ -52,20 +52,25 @@
   .badge{font-size:11px; font-weight:700; padding:3px 8px; border-radius:99px; white-space:nowrap;}
   .badge.food{background:#451a03; color:var(--food);}
   .badge.drink{background:#082f49; color:var(--drink);}
+  .badge.soft{background:#500724; color:var(--soft);}
+  .badge.misc{background:#083344; color:var(--misc);}
   .badge.nodrink{background:var(--card2); color:var(--muted);}
   .amount{font-weight:700; white-space:nowrap;}
   .pos{color:#4ade80;} .neg{color:#f87171;}
   .del{background:none; border:none; color:var(--danger); font-size:18px; width:auto; padding:4px 8px; margin:0; cursor:pointer;}
   .check{display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--card2); border:1px solid var(--border); border-radius:10px; margin-bottom:8px; cursor:pointer;}
   .check input{width:20px; height:20px; accent-color:var(--accent);}
-  .seg{display:flex; gap:10px;}
-  .seg button{margin-top:0; background:var(--card2); color:var(--muted); border:1px solid var(--border);}
+  .seg{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .seg button{margin-top:0; padding:12px 8px; font-size:15px; background:var(--card2); color:var(--muted); border:1px solid var(--border);}
   .seg button.on-food{background:#451a03; color:var(--food); border-color:var(--food);}
   .seg button.on-drink{background:#082f49; color:var(--drink); border-color:var(--drink);}
+  .seg button.on-soft{background:#500724; color:var(--soft); border-color:var(--soft);}
+  .seg button.on-misc{background:#083344; color:var(--misc); border-color:var(--misc);}
   .topbar{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:16px;}
   .topbar h1{margin:0; font-size:22px;}
-  .totals{display:flex; gap:10px; margin-bottom:16px;}
-  .total{flex:1; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; text-align:center;}
+  .totals{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px;}
+  .total{background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px 8px; text-align:center;}
+  .total.wide{grid-column:1 / -1;}
   .total .v{font-size:19px; font-weight:800;}
   .total .l{font-size:12px; color:var(--muted); margin-top:2px;}
   .recent{display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:var(--card2); color:var(--text); border:1px solid var(--border); margin-top:8px; font-weight:500;}
@@ -125,14 +130,17 @@
     <button class="small secondary" id="btn-refresh">🔄 Atualizar</button>
   </div>
   <h1 id="event-name"></h1>
-  <p class="sub">Compartilhe o código abaixo com o grupo. Quem tiver o link do app + este código consegue ver e lançar gastos.</p>
+  <p class="sub">Para o grupo entrar, é só mandar o link de convite: ele já abre direto nesta conta, sem precisar colar chave nem digitar código.</p>
   <div class="code-box" id="event-code"></div>
-  <button class="secondary" id="btn-copy-code">Copiar código</button>
+  <button id="btn-copy-link">🔗 Copiar link de convite</button>
+  <button class="secondary" id="btn-copy-code">Copiar só o código</button>
 
   <div class="totals" style="margin-top:16px;">
     <div class="total"><div class="v" id="total-food">R$ 0,00</div><div class="l">🍽️ Comida</div></div>
-    <div class="total"><div class="v" id="total-drink">R$ 0,00</div><div class="l">🍺 Bebida</div></div>
-    <div class="total"><div class="v" id="total-all">R$ 0,00</div><div class="l">Total</div></div>
+    <div class="total"><div class="v" id="total-drink">R$ 0,00</div><div class="l">🍺 Bebida alcoólica</div></div>
+    <div class="total"><div class="v" id="total-soft">R$ 0,00</div><div class="l">🥤 Sem álcool</div></div>
+    <div class="total"><div class="v" id="total-misc">R$ 0,00</div><div class="l">🧊 Diversos</div></div>
+    <div class="total wide"><div class="v" id="total-all">R$ 0,00</div><div class="l">Total geral</div></div>
   </div>
 
   <div class="card">
@@ -142,7 +150,7 @@
     <input type="text" id="person-name" placeholder="Ex.: André">
     <label class="check" style="margin-top:12px;">
       <input type="checkbox" id="person-drinks" checked>
-      <span>Essa pessoa bebe 🍺</span>
+      <span>Essa pessoa bebe álcool 🍺</span>
     </label>
     <button id="btn-add-person">Adicionar pessoa</button>
     <div class="msg" id="person-msg"></div>
@@ -153,10 +161,12 @@
     <label>Tipo</label>
     <div class="seg">
       <button type="button" id="cat-food" class="on-food">🍽️ Comida</button>
-      <button type="button" id="cat-drink">🍺 Bebida</button>
+      <button type="button" id="cat-drink">🍺 Bebida alcoólica</button>
+      <button type="button" id="cat-soft">🥤 Sem álcool</button>
+      <button type="button" id="cat-misc">🧊 Diversos</button>
     </div>
     <label for="exp-desc">Descrição</label>
-    <input type="text" id="exp-desc" placeholder="Ex.: Mercado, lasanha, vinhos...">
+    <input type="text" id="exp-desc" placeholder="Ex.: Mercado, cerveja, refrigerante, gelo...">
     <div class="row">
       <div>
         <label for="exp-amount">Valor (R$)</label>
@@ -218,6 +228,13 @@
    ================================================================ */
 
 const LS_CONFIG = "dividirConta.config";
+// Configuração padrão do projeto do André: a chave publishable é
+// pública por design (quem protege os dados é o schema no banco),
+// então ela pode ficar no código e o grupo não precisa colar nada.
+const DEFAULT_CONFIG = {
+  url: "https://batuenukqusnwqimzkln.supabase.co",
+  key: "sb_publishable_Ic_aiB08N2b3YIWGR61L9Q_JK4GzKoZ"
+};
 const LS_RECENT = "dividirConta.recent";
 let db = null;              // cliente Supabase
 let currentEvent = null;    // {id, code, name}
@@ -225,6 +242,23 @@ let people = [];            // pessoas do evento atual
 let expenses = [];          // despesas (com shares embutidos)
 let settlements = [];       // pagamentos registrados
 let category = "comida";    // categoria selecionada no formulário
+// Categorias de despesa (valor no banco -> rótulo/emoji/estilo).
+// divideAll: true = pré-marca todas as pessoas; false = só quem bebe álcool.
+const CATEGORIES = {
+  comida:     { label: "Comida",           emoji: "🍽️", badge: "food",  btn: "cat-food",  on: "on-food",  divideAll: true },
+  bebida:     { label: "Bebida alcoólica", emoji: "🍺", badge: "drink", btn: "cat-drink", on: "on-drink", divideAll: false },
+  sem_alcool: { label: "Sem álcool",       emoji: "🥤", badge: "soft",  btn: "cat-soft",  on: "on-soft",  divideAll: true },
+  diversos:   { label: "Diversos",         emoji: "🧊", badge: "misc",  btn: "cat-misc",  on: "on-misc",  divideAll: true }
+};
+function categoryInfo(cat) {
+  return CATEGORIES[cat] || { label: cat, emoji: "🧾", badge: "nodrink" };
+}
+function categoryTotals() {
+  const totals = { comida: 0, bebida: 0, sem_alcool: 0, diversos: 0 };
+  for (const e of expenses)
+    if (e.category in totals) totals[e.category] += e.amount_cents;
+  return totals;
+}
 
 /* ---------- funções puras (testáveis) ---------- */
 
@@ -327,7 +361,8 @@ const RPC_ERRORS = {
   pessoa_nao_encontrada: "Pessoa não encontrada (talvez já tenha sido removida). Atualize a tela.",
   descricao_invalida: "Descrição inválida (precisa ter entre 1 e 120 caracteres).",
   valor_invalido: "Valor inválido.",
-  categoria_invalida: "Categoria inválida.",
+  categoria_invalida: "O banco ainda não conhece esta categoria. Rode o arquivo atualizacao-categorias.sql no SQL Editor do Supabase e tente de novo.",
+  expenses_category_check: "O banco ainda não conhece esta categoria. Rode o arquivo atualizacao-categorias.sql no SQL Editor do Supabase e tente de novo.",
   divisoes_invalidas: "Divisão inválida: marque pelo menos uma pessoa, sem repetir.",
   soma_das_divisoes_diferente_do_valor: "A soma das divisões não bate com o valor da despesa. Tente lançar de novo.",
   participante_invalido: "Algum participante não está mais ativo nesta conta. Atualize a tela e tente de novo.",
@@ -475,6 +510,12 @@ function applyEventData(data) {
 }
 $("btn-back").addEventListener("click", () => { currentEvent = null; renderRecent(); show("screen-home"); });
 $("btn-refresh").addEventListener("click", refresh);
+$("btn-copy-link").addEventListener("click", async () => {
+  const link = location.origin + location.pathname + "?codigo=" + currentEvent.code;
+  await navigator.clipboard.writeText(link);
+  $("btn-copy-link").textContent = "✅ Link copiado! Cole no WhatsApp do grupo";
+  setTimeout(() => $("btn-copy-link").textContent = "🔗 Copiar link de convite", 2500);
+});
 $("btn-copy-code").addEventListener("click", async () => {
   await navigator.clipboard.writeText(currentEvent.code);
   $("btn-copy-code").textContent = "✅ Código copiado!";
@@ -535,17 +576,18 @@ async function toggleDrinks(id) {
 /* ---------- despesas ---------- */
 function setCategory(cat) {
   category = cat;
-  $("cat-food").className = cat === "comida" ? "on-food" : "";
-  $("cat-drink").className = cat === "bebida" ? "on-drink" : "";
+  for (const [value, info] of Object.entries(CATEGORIES))
+    $(info.btn).className = value === cat ? info.on : "";
   renderParticipants();
 }
-$("cat-food").addEventListener("click", () => setCategory("comida"));
-$("cat-drink").addEventListener("click", () => setCategory("bebida"));
+for (const [value, info] of Object.entries(CATEGORIES))
+  $(info.btn).addEventListener("click", () => setCategory(value));
 
 function renderParticipants() {
-  // Comida: todos marcados. Bebida: só quem bebe.
+  // Comida, sem álcool e diversos: todos marcados.
+  // Bebida alcoólica: só quem bebe. Sempre ajustável na mão.
   $("exp-participants").innerHTML = activePeople().map(p => {
-    const checked = category === "comida" ? true : p.drinks;
+    const checked = CATEGORIES[category].divideAll ? true : p.drinks;
     return `<label class="check">
       <input type="checkbox" class="part-check" value="${p.id}" ${checked ? "checked" : ""}>
       <span>${esc(p.name)}${p.drinks ? " 🍺" : ""}</span>
@@ -617,9 +659,14 @@ async function deletePayment(id) {
 
 function buildSummary(transfers) {
   const lines = [`🧾 *${currentEvent.name}* — acerto da conta (código ${currentEvent.code})`, ""];
-  const food = expenses.filter(e => e.category === "comida").reduce((a, e) => a + e.amount_cents, 0);
-  const drink = expenses.filter(e => e.category === "bebida").reduce((a, e) => a + e.amount_cents, 0);
-  lines.push(`🍽️ Comida: ${formatBRL(food)}`, `🍺 Bebida: ${formatBRL(drink)}`, `Total: ${formatBRL(food + drink)}`, "");
+  const totals = categoryTotals();
+  let grand = 0;
+  for (const [value, info] of Object.entries(CATEGORIES)) {
+    grand += totals[value];
+    if (totals[value] > 0)
+      lines.push(`${info.emoji} ${info.label}: ${formatBRL(totals[value])}`);
+  }
+  lines.push(`Total: ${formatBRL(grand)}`, "");
   if (transfers.length === 0) lines.push("✅ Tudo acertado, ninguém deve nada!");
   else {
     lines.push("💸 *Quem paga para quem:*");
@@ -632,11 +679,13 @@ function buildSummary(transfers) {
 /* ---------- renderização ---------- */
 function renderAll() {
   // Totais
-  const food = expenses.filter(e => e.category === "comida").reduce((a, e) => a + e.amount_cents, 0);
-  const drink = expenses.filter(e => e.category === "bebida").reduce((a, e) => a + e.amount_cents, 0);
-  $("total-food").textContent = formatBRL(food);
-  $("total-drink").textContent = formatBRL(drink);
-  $("total-all").textContent = formatBRL(food + drink);
+  const totals = categoryTotals();
+  $("total-food").textContent = formatBRL(totals.comida);
+  $("total-drink").textContent = formatBRL(totals.bebida);
+  $("total-soft").textContent = formatBRL(totals.sem_alcool);
+  $("total-misc").textContent = formatBRL(totals.diversos);
+  $("total-all").textContent =
+    formatBRL(totals.comida + totals.bebida + totals.sem_alcool + totals.diversos);
 
   // Pessoas
   $("people-list").innerHTML = people.map(p => p.active === false ? `
@@ -670,7 +719,7 @@ function renderAll() {
         <div class="name">${esc(e.description)}</div>
         <div class="detail">${esc(personName(e.payer_id))} pagou · divide entre ${e.shares.length} pessoa(s)</div>
       </div>
-      <span class="badge ${e.category === "comida" ? "food" : "drink"}">${e.category === "comida" ? "🍽️ comida" : "🍺 bebida"}</span>
+      <span class="badge ${categoryInfo(e.category).badge}">${categoryInfo(e.category).emoji} ${esc(categoryInfo(e.category).label)}</span>
       <span class="amount">${formatBRL(e.amount_cents)}</span>
       <button class="del" data-del-expense="${e.id}" title="Apagar">✕</button>
     </div>`).join("") || '<p class="hint">Nenhuma despesa lançada ainda.</p>';
@@ -720,11 +769,19 @@ function renderAll() {
 
 /* ---------- início ---------- */
 (function init() {
-  const cfg = loadConfig();
+  let cfg = loadConfig();
+  if ((!cfg || !cfg.url || !cfg.key) && DEFAULT_CONFIG.url && DEFAULT_CONFIG.key) {
+    cfg = DEFAULT_CONFIG;
+    localStorage.setItem(LS_CONFIG, JSON.stringify(cfg));
+  }
   if (cfg && cfg.url && cfg.key) {
     connect(cfg.url, cfg.key);
     renderRecent();
     show("screen-home");
+    // Link de convite: ?codigo=XXXXXXXX abre direto na conta.
+    const code = (new URLSearchParams(location.search).get("codigo") || "")
+      .trim().toUpperCase().replace(/[\s-]/g, "");
+    if (code.length === 8) openEventByCode(code, "join-msg");
   } else {
     show("screen-config");
   }
