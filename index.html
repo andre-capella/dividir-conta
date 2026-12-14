@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dividir Conta</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#0f172a; --card:#1e293b; --card2:#273449; --text:#f1f5f9; --muted:#94a3b8;
+    --accent:#22c55e; --accent2:#16a34a; --danger:#ef4444; --border:#334155;
+    --food:#f59e0b; --drink:#38bdf8;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); padding:16px; max-width:640px; margin:0 auto;}
+  h1{font-size:26px; margin-bottom:4px;}
+  h2{font-size:18px; margin-bottom:12px;}
+  h3{font-size:15px; margin-bottom:8px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px;}
+  .sub{color:var(--muted); font-size:14px; margin-bottom:20px;}
+  .card{background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:16px;}
+  label{display:block; font-size:13px; color:var(--muted); margin:12px 0 5px;}
+  label:first-child{margin-top:0;}
+  input[type=text],input[type=url],select{
+    width:100%; padding:12px; border-radius:10px; border:1px solid var(--border);
+    background:var(--card2); color:var(--text); font-size:16px;
+  }
+  input:focus,select:focus{outline:2px solid var(--accent); border-color:transparent;}
+  button{
+    width:100%; padding:14px; border:none; border-radius:10px; font-size:16px; font-weight:600;
+    background:var(--accent); color:#052e16; cursor:pointer; margin-top:14px;
+  }
+  button:active{background:var(--accent2);}
+  button.secondary{background:var(--card2); color:var(--text); border:1px solid var(--border);}
+  button.small{width:auto; padding:8px 14px; font-size:14px; margin-top:0;}
+  .row{display:flex; gap:10px;}
+  .row>*{flex:1;}
+  .msg{padding:12px; border-radius:10px; font-size:14px; margin-top:12px; display:none;}
+  .msg.ok{background:#052e16; color:#86efac; border:1px solid var(--accent2); display:block;}
+  .msg.err{background:#450a0a; color:#fca5a5; border:1px solid var(--danger); display:block;}
+  .hidden{display:none !important;}
+  .code-box{
+    font-size:30px; font-weight:800; letter-spacing:6px; text-align:center;
+    background:var(--card2); border:2px dashed var(--accent); border-radius:12px; padding:14px; margin:10px 0;
+  }
+  .person,.expense,.transfer{
+    display:flex; align-items:center; gap:10px; padding:11px 0; border-bottom:1px solid var(--border);
+  }
+  .person:last-child,.expense:last-child,.transfer:last-child{border-bottom:none;}
+  .grow{flex:1; min-width:0;}
+  .name{font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .detail{font-size:13px; color:var(--muted);}
+  .badge{font-size:11px; font-weight:700; padding:3px 8px; border-radius:99px; white-space:nowrap;}
+  .badge.food{background:#451a03; color:var(--food);}
+  .badge.drink{background:#082f49; color:var(--drink);}
+  .badge.nodrink{background:var(--card2); color:var(--muted);}
+  .amount{font-weight:700; white-space:nowrap;}
+  .pos{color:#4ade80;} .neg{color:#f87171;}
+  .del{background:none; border:none; color:var(--danger); font-size:18px; width:auto; padding:4px 8px; margin:0; cursor:pointer;}
+  .check{display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--card2); border:1px solid var(--border); border-radius:10px; margin-bottom:8px; cursor:pointer;}
+  .check input{width:20px; height:20px; accent-color:var(--accent);}
+  .seg{display:flex; gap:10px;}
+  .seg button{margin-top:0; background:var(--card2); color:var(--muted); border:1px solid var(--border);}
+  .seg button.on-food{background:#451a03; color:var(--food); border-color:var(--food);}
+  .seg button.on-drink{background:#082f49; color:var(--drink); border-color:var(--drink);}
+  .topbar{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:16px;}
+  .topbar h1{margin:0; font-size:22px;}
+  .totals{display:flex; gap:10px; margin-bottom:16px;}
+  .total{flex:1; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; text-align:center;}
+  .total .v{font-size:19px; font-weight:800;}
+  .total .l{font-size:12px; color:var(--muted); margin-top:2px;}
+  .recent{display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:var(--card2); color:var(--text); border:1px solid var(--border); margin-top:8px; font-weight:500;}
+  .hint{font-size:13px; color:var(--muted); line-height:1.5; margin-top:10px;}
+</style>
+</head>
+<body>
+
+<!-- ============ TELA DE CONFIGURAÇÃO ============ -->
+<section id="screen-config">
+  <h1>🧾 Dividir Conta</h1>
+  <p class="sub">Configuração inicial: cole os dados do seu projeto Supabase. Eles ficam salvos só neste navegador.</p>
+  <div class="card">
+    <label for="cfg-url">URL do projeto Supabase</label>
+    <input type="url" id="cfg-url" placeholder="https://abcdefgh.supabase.co" autocomplete="off">
+    <label for="cfg-key">Chave anon / public</label>
+    <input type="text" id="cfg-key" placeholder="eyJhbGciOi..." autocomplete="off">
+    <button id="btn-test">Testar conexão e salvar</button>
+    <div class="msg" id="cfg-msg"></div>
+    <p class="hint">Onde pegar: no painel do Supabase, em <b>Project Settings → API</b>. A URL é o “Project URL” e a chave é a <b>anon public</b> (nunca use a service_role aqui). Antes de testar, rode o arquivo <b>schema.sql</b> no SQL Editor do Supabase.</p>
+  </div>
+</section>
+
+<!-- ============ TELA INICIAL ============ -->
+<section id="screen-home" class="hidden">
+  <div class="topbar">
+    <h1>🧾 Dividir Conta</h1>
+    <button class="small secondary" id="btn-reconfig">⚙️ Configurar</button>
+  </div>
+
+  <div class="card">
+    <h2>Criar uma conta nova</h2>
+    <label for="new-event-name">Nome da confraternização</label>
+    <input type="text" id="new-event-name" placeholder="Ex.: Almoço das Resoluções">
+    <button id="btn-create">Criar conta</button>
+    <div class="msg" id="create-msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>Entrar com um código</h2>
+    <label for="join-code">Código da conta (8 caracteres)</label>
+    <input type="text" id="join-code" placeholder="Ex.: K7M2QX9P" maxlength="8" style="text-transform:uppercase; letter-spacing:3px; font-weight:700;">
+    <button id="btn-join" class="secondary">Entrar na conta</button>
+    <div class="msg" id="join-msg"></div>
+  </div>
+
+  <div class="card hidden" id="recent-card">
+    <h3>Contas recentes neste aparelho</h3>
+    <div id="recent-list"></div>
+  </div>
+</section>
+
+<!-- ============ TELA DO EVENTO ============ -->
+<section id="screen-event" class="hidden">
+  <div class="topbar">
+    <button class="small secondary" id="btn-back">← Voltar</button>
+    <button class="small secondary" id="btn-refresh">🔄 Atualizar</button>
+  </div>
+  <h1 id="event-name"></h1>
+  <p class="sub">Compartilhe o código abaixo com o grupo. Quem tiver o link do app + este código consegue ver e lançar gastos.</p>
+  <div class="code-box" id="event-code"></div>
+  <button class="secondary" id="btn-copy-code">Copiar código</button>
+
+  <div class="totals" style="margin-top:16px;">
+    <div class="total"><div class="v" id="total-food">R$ 0,00</div><div class="l">🍽️ Comida</div></div>
+    <div class="total"><div class="v" id="total-drink">R$ 0,00</div><div class="l">🍺 Bebida</div></div>
+    <div class="total"><div class="v" id="total-all">R$ 0,00</div><div class="l">Total</div></div>
+  </div>
+
+  <div class="card">
+    <h2>👥 Pessoas</h2>
+    <div id="people-list"></div>
+    <label for="person-name">Nome</label>
+    <input type="text" id="person-name" placeholder="Ex.: André">
+    <label class="check" style="margin-top:12px;">
+      <input type="checkbox" id="person-drinks" checked>
+      <span>Essa pessoa bebe 🍺</span>
+    </label>
+    <button id="btn-add-person">Adicionar pessoa</button>
+    <div class="msg" id="person-msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>➕ Nova despesa</h2>
+    <label>Tipo</label>
+    <div class="seg">
+      <button type="button" id="cat-food" class="on-food">🍽️ Comida</button>
+      <button type="button" id="cat-drink">🍺 Bebida</button>
+    </div>
+    <label for="exp-desc">Descrição</label>
+    <input type="text" id="exp-desc" placeholder="Ex.: Mercado, lasanha, vinhos...">
+    <div class="row">
+      <div>
+        <label for="exp-amount">Valor (R$)</label>
+        <input type="text" id="exp-amount" inputmode="decimal" placeholder="0,00">
+      </div>
+      <div>
+        <label for="exp-payer">Quem pagou</label>
+        <select id="exp-payer"></select>
+      </div>
+    </div>
+    <label>Divide entre quem?</label>
+    <div id="exp-participants"></div>
+    <button id="btn-add-expense">Lançar despesa</button>
+    <div class="msg" id="exp-msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>🧾 Despesas lançadas</h2>
+    <div id="expenses-list"></div>
+  </div>
+
+  <div class="card">
+    <h2>⚖️ Saldos</h2>
+    <div id="balances-list"></div>
+    <p class="hint">Saldo positivo = tem dinheiro a receber. Saldo negativo = precisa pagar.</p>
+  </div>
+
+  <div class="card">
+    <h2>💸 Acerto final</h2>
+    <div id="settlement-list"></div>
+    <button class="secondary" id="btn-copy-summary">📋 Copiar resumo para o WhatsApp</button>
+    <div class="msg" id="summary-msg"></div>
+  </div>
+
+  <div class="card hidden" id="payments-card">
+    <h2>✅ Pagamentos registrados</h2>
+    <div id="payments-list"></div>
+  </div>
+</section>
+
+<script>
+"use strict";
+/* ================================================================
+   Dividir Conta — app de página única (GitHub Pages + Supabase)
+   Segurança (schema v2 endurecido): o app NÃO acessa as tabelas
+   diretamente. Todo acesso passa por funções RPC que exigem o
+   código de 8 caracteres da conta:
+     create_event(p_name)
+     get_event(p_code)
+     add_person(p_code, p_name, p_drinks)
+     set_person_drinks(p_code, p_person_id, p_drinks)
+     remove_person(p_code, p_person_id)
+     add_expense(p_code, p_description, p_amount_cents, p_category,
+                 p_payer_id, p_shares)
+     delete_expense(p_code, p_expense_id)
+     add_settlement(p_code, p_from, p_to, p_amount_cents)
+     delete_settlement(p_code, p_settlement_id)
+   Todos os valores monetários são guardados em centavos (inteiros).
+   ================================================================ */
+
+const LS_CONFIG = "dividirConta.config";
+const LS_RECENT = "dividirConta.recent";
+let db = null;              // cliente Supabase
+let currentEvent = null;    // {id, code, name}
+let people = [];            // pessoas do evento atual
+let expenses = [];          // despesas (com shares embutidos)
+let settlements = [];       // pagamentos registrados
+let category = "comida";    // categoria selecionada no formulário
+
+/* ---------- funções puras (testáveis) ---------- */
+
+// Divide totalCents igualmente entre n participantes; os centavos que
+// sobram vão 1 para cada um dos primeiros, para a soma bater exata.
+function splitEqual(totalCents, n) {
+  const base = Math.floor(totalCents / n);
+  const rest = totalCents - base * n;
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(base + (i < rest ? 1 : 0));
+  return out;
+}
+
+// balances: Map personId -> centavos (positivo = recebe, negativo = paga)
+// Retorna lista de transferências {from, to, amountCents} com o menor
+// número prático de pagamentos (método guloso maior devedor x maior credor).
+function simplifyDebts(balances) {
+  const debtors = [], creditors = [];
+  balances.forEach((v, id) => {
+    if (v < 0) debtors.push({ id, amount: -v });
+    else if (v > 0) creditors.push({ id, amount: v });
+  });
+  debtors.sort((a, b) => b.amount - a.amount);
+  creditors.sort((a, b) => b.amount - a.amount);
+  const transfers = [];
+  let i = 0, j = 0;
+  while (i < debtors.length && j < creditors.length) {
+    const pay = Math.min(debtors[i].amount, creditors[j].amount);
+    if (pay > 0) transfers.push({ from: debtors[i].id, to: creditors[j].id, amountCents: pay });
+    debtors[i].amount -= pay;
+    creditors[j].amount -= pay;
+    if (debtors[i].amount === 0) i++;
+    if (creditors[j].amount === 0) j++;
+  }
+  return transfers;
+}
+
+// Calcula o saldo de cada pessoa a partir de despesas e pagamentos.
+// expenses: [{payer_id, amount_cents, shares:[{person_id, share_cents}]}]
+// settlements: [{from_person, to_person, amount_cents}]
+function computeBalances(peopleList, expenseList, settlementList) {
+  const bal = new Map(peopleList.map(p => [p.id, 0]));
+  const add = (id, v) => bal.set(id, (bal.get(id) || 0) + v);
+  for (const e of expenseList) {
+    add(e.payer_id, e.amount_cents);                    // pagou: fica credor
+    for (const s of e.shares) add(s.person_id, -s.share_cents); // consumiu: fica devedor
+  }
+  for (const s of settlementList) {
+    add(s.from_person, s.amount_cents);  // quem pagou o acerto reduz a dívida
+    add(s.to_person, -s.amount_cents);   // quem recebeu reduz o crédito
+  }
+  return bal;
+}
+
+function formatBRL(cents) {
+  return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+// Aceita "123,45", "123.45", "1.234,56" -> centavos inteiros (ou null)
+function parseAmountToCents(str) {
+  if (typeof str !== "string") return null;
+  let s = str.trim().replace(/[R$\s]/g, "");
+  if (!s) return null;
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  const v = Number(s);
+  if (!isFinite(v) || v <= 0) return null;
+  return Math.round(v * 100);
+}
+
+
+/* ---------- utilidades de tela ---------- */
+const $ = id => document.getElementById(id);
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function show(screen) {
+  for (const s of ["screen-config", "screen-home", "screen-event"])
+    $(s).classList.toggle("hidden", s !== screen);
+  window.scrollTo(0, 0);
+}
+function setMsg(id, text, ok) {
+  const el = $(id);
+  el.textContent = text;
+  el.className = "msg " + (ok ? "ok" : "err");
+}
+function personName(id) {
+  const p = people.find(x => x.id === id);
+  return p ? p.name : "(removido)";
+}
+function activePeople() { return people.filter(p => p.active !== false); }
+
+/* ---------- camada de dados: somente RPC ---------- */
+const RPC_ERRORS = {
+  invalid_code: "Código inválido ou conta não encontrada. Confira o código de 8 caracteres e tente de novo.",
+  rate_limited: "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
+  nome_invalido: "Nome inválido (precisa ter entre 1 e 60 caracteres).",
+  nome_duplicado: "Já existe uma pessoa com esse nome nesta conta.",
+  limite_de_pessoas: "Esta conta atingiu o limite de pessoas.",
+  pessoa_nao_encontrada: "Pessoa não encontrada (talvez já tenha sido removida). Atualize a tela.",
+  descricao_invalida: "Descrição inválida (precisa ter entre 1 e 120 caracteres).",
+  valor_invalido: "Valor inválido.",
+  categoria_invalida: "Categoria inválida.",
+  divisoes_invalidas: "Divisão inválida: marque pelo menos uma pessoa, sem repetir.",
+  soma_das_divisoes_diferente_do_valor: "A soma das divisões não bate com o valor da despesa. Tente lançar de novo.",
+  participante_invalido: "Algum participante não está mais ativo nesta conta. Atualize a tela e tente de novo.",
+  pagador_invalido: "Quem pagou não está ativo nesta conta. Atualize a tela e escolha outra pessoa.",
+  limite_de_despesas: "Esta conta atingiu o limite de despesas.",
+  despesa_nao_encontrada: "Despesa não encontrada (talvez já tenha sido apagada). Atualize a tela.",
+  acerto_invalido: "Acerto inválido.",
+  limite_de_acertos: "Esta conta atingiu o limite de pagamentos registrados.",
+  acerto_nao_encontrado: "Pagamento não encontrado (talvez já tenha sido desfeito). Atualize a tela."
+};
+function friendlyError(e) {
+  const raw = String((e && e.message) || e || "");
+  for (const key of Object.keys(RPC_ERRORS))
+    if (raw.includes(key)) return RPC_ERRORS[key];
+  if (/failed to fetch|network/i.test(raw))
+    return "Sem conexão com o Supabase. Confira sua internet e a URL/chave na configuração.";
+  return raw || "Erro inesperado.";
+}
+// Chama uma função RPC e devolve o jsonb; lança Error com mensagem amigável.
+async function rpc(name, params) {
+  const { data, error } = await db.rpc(name, params);
+  if (error) throw new Error(friendlyError(error));
+  if (data && data.ok === false) throw new Error(friendlyError(data.error));
+  return data;
+}
+
+/* ---------- configuração / conexão ---------- */
+function loadConfig() {
+  try { return JSON.parse(localStorage.getItem(LS_CONFIG)); } catch { return null; }
+}
+function connect(url, key) {
+  db = window.supabase.createClient(url, key);
+}
+async function testConnection(url, key) {
+  // Lê a especificação da API REST (não acessa tabela nenhuma e não
+  // conta como tentativa de código): confirma URL/chave válidas e que
+  // as funções RPC do schema v2 existem no projeto.
+  const res = await fetch(url + "/rest/v1/", { headers: { apikey: key } });
+  if (!res.ok) throw new Error("o Supabase respondeu " + res.status);
+  const spec = await res.json().catch(() => null);
+  const paths = (spec && spec.paths) || {};
+  if (!paths["/rpc/get_event"] || !paths["/rpc/create_event"])
+    throw new Error("as funções do app não foram encontradas neste projeto");
+}
+
+$("btn-test").addEventListener("click", async () => {
+  const url = $("cfg-url").value.trim().replace(/\/+$/, "");
+  const key = $("cfg-key").value.trim();
+  if (!url || !key) return setMsg("cfg-msg", "Preencha a URL e a chave anon.", false);
+  try {
+    connect(url, key);
+    await testConnection(url, key);
+    localStorage.setItem(LS_CONFIG, JSON.stringify({ url, key }));
+    setMsg("cfg-msg", "Conexão OK! Entrando...", true);
+    renderRecent();
+    show("screen-home");
+  } catch (e) {
+    setMsg("cfg-msg", "Não conectou: " + (e.message || e) +
+      ". Confira a URL/chave e se você rodou o schema.sql no Supabase.", false);
+  }
+});
+$("btn-reconfig").addEventListener("click", () => {
+  const cfg = loadConfig();
+  if (cfg) { $("cfg-url").value = cfg.url; $("cfg-key").value = cfg.key; }
+  show("screen-config");
+});
+
+/* ---------- contas recentes (neste aparelho) ---------- */
+function loadRecent() {
+  try {
+    return (JSON.parse(localStorage.getItem(LS_RECENT)) || [])
+      .filter(r => r && typeof r.code === "string" && r.code.length === 8);
+  } catch { return []; }
+}
+function saveRecent(ev) {
+  const list = loadRecent().filter(r => r.code !== ev.code);
+  list.unshift({ code: ev.code, name: ev.name });
+  localStorage.setItem(LS_RECENT, JSON.stringify(list.slice(0, 10)));
+  renderRecent();
+}
+function renderRecent() {
+  const list = loadRecent();
+  $("recent-card").classList.toggle("hidden", list.length === 0);
+  $("recent-list").innerHTML = list.map(r =>
+    `<button class="recent" data-code="${esc(r.code)}">
+       <span class="grow">${esc(r.name)}</span><span class="badge nodrink">${esc(r.code)}</span>
+     </button>`).join("");
+  document.querySelectorAll("#recent-list .recent").forEach(b =>
+    b.addEventListener("click", () => openEventByCode(b.dataset.code)));
+}
+
+/* ---------- criar / entrar numa conta ---------- */
+$("btn-create").addEventListener("click", async () => {
+  const name = $("new-event-name").value.trim();
+  if (!name) return setMsg("create-msg", "Dê um nome para a confraternização.", false);
+  try {
+    // O código de 8 caracteres é gerado no servidor.
+    const data = await rpc("create_event", { p_name: name });
+    $("new-event-name").value = "";
+    saveRecent(data.event);
+    await openEventByCode(data.event.code);
+  } catch (e) {
+    setMsg("create-msg", "Erro ao criar: " + e.message, false);
+  }
+});
+
+$("btn-join").addEventListener("click", () => {
+  const code = $("join-code").value.trim().toUpperCase().replace(/[\s-]/g, "");
+  if (code.length !== 8) return setMsg("join-msg", "O código tem 8 caracteres.", false);
+  openEventByCode(code, "join-msg");
+});
+
+// Abre a conta pelo código: get_event devolve conta, pessoas, despesas
+// (com divisões) e pagamentos de uma vez.
+async function openEventByCode(code, msgId) {
+  try {
+    const data = await rpc("get_event", { p_code: code });
+    applyEventData(data);
+    saveRecent(currentEvent);
+    show("screen-event");
+    renderAll();
+  } catch (e) {
+    if (msgId) setMsg(msgId, e.message, false);
+    else alert(e.message);
+  }
+}
+
+function applyEventData(data) {
+  currentEvent = data.event;
+  people = data.people || [];
+  expenses = (data.expenses || []).map(x => ({ ...x, shares: x.shares || [] }));
+  settlements = data.settlements || [];
+  $("event-name").textContent = currentEvent.name;
+  $("event-code").textContent = currentEvent.code;
+}
+$("btn-back").addEventListener("click", () => { currentEvent = null; renderRecent(); show("screen-home"); });
+$("btn-refresh").addEventListener("click", refresh);
+$("btn-copy-code").addEventListener("click", async () => {
+  await navigator.clipboard.writeText(currentEvent.code);
+  $("btn-copy-code").textContent = "✅ Código copiado!";
+  setTimeout(() => $("btn-copy-code").textContent = "Copiar código", 2000);
+});
+
+/* ---------- carregar dados do evento ---------- */
+async function refresh() {
+  if (!currentEvent) return;
+  try {
+    applyEventData(await rpc("get_event", { p_code: currentEvent.code }));
+    renderAll();
+  } catch (e) {
+    alert("Erro ao carregar: " + e.message);
+  }
+}
+
+/* ---------- pessoas ---------- */
+$("btn-add-person").addEventListener("click", async () => {
+  const name = $("person-name").value.trim();
+  if (!name) return setMsg("person-msg", "Digite o nome da pessoa.", false);
+  try {
+    await rpc("add_person", {
+      p_code: currentEvent.code, p_name: name,
+      p_drinks: $("person-drinks").checked
+    });
+  } catch (e) {
+    return setMsg("person-msg", e.message, false);
+  }
+  $("person-name").value = "";
+  $("person-msg").className = "msg";
+  await refresh();
+});
+
+async function deletePerson(id) {
+  if (!confirm("Remover " + personName(id) + "? Se ela já tiver gastos ou acertos, o histórico é mantido e ela só sai das próximas divisões.")) return;
+  try {
+    await rpc("remove_person", { p_code: currentEvent.code, p_person_id: id });
+  } catch (e) {
+    return alert("Erro: " + e.message);
+  }
+  await refresh();
+}
+
+async function toggleDrinks(id) {
+  const p = people.find(x => x.id === id);
+  if (!p) return;
+  try {
+    await rpc("set_person_drinks", {
+      p_code: currentEvent.code, p_person_id: id, p_drinks: !p.drinks
+    });
+  } catch (e) {
+    return alert("Erro: " + e.message);
+  }
+  await refresh();
+}
+
+/* ---------- despesas ---------- */
+function setCategory(cat) {
+  category = cat;
+  $("cat-food").className = cat === "comida" ? "on-food" : "";
+  $("cat-drink").className = cat === "bebida" ? "on-drink" : "";
+  renderParticipants();
+}
+$("cat-food").addEventListener("click", () => setCategory("comida"));
+$("cat-drink").addEventListener("click", () => setCategory("bebida"));
+
+function renderParticipants() {
+  // Comida: todos marcados. Bebida: só quem bebe.
+  $("exp-participants").innerHTML = activePeople().map(p => {
+    const checked = category === "comida" ? true : p.drinks;
+    return `<label class="check">
+      <input type="checkbox" class="part-check" value="${p.id}" ${checked ? "checked" : ""}>
+      <span>${esc(p.name)}${p.drinks ? " 🍺" : ""}</span>
+    </label>`;
+  }).join("") || '<p class="hint">Adicione pessoas primeiro.</p>';
+}
+
+$("btn-add-expense").addEventListener("click", async () => {
+  const description = $("exp-desc").value.trim();
+  const amountCents = parseAmountToCents($("exp-amount").value);
+  const payerId = $("exp-payer").value;
+  const participants = [...document.querySelectorAll(".part-check:checked")].map(c => c.value);
+
+  if (!description) return setMsg("exp-msg", "Escreva uma descrição.", false);
+  if (!amountCents) return setMsg("exp-msg", "Valor inválido. Ex.: 150,00", false);
+  if (!payerId) return setMsg("exp-msg", "Adicione pessoas e escolha quem pagou.", false);
+  if (participants.length === 0) return setMsg("exp-msg", "Marque pelo menos uma pessoa para dividir.", false);
+
+  const shares = splitEqual(amountCents, participants.length);
+  try {
+    await rpc("add_expense", {
+      p_code: currentEvent.code,
+      p_description: description,
+      p_amount_cents: amountCents,
+      p_category: category,
+      p_payer_id: payerId,
+      p_shares: participants.map((pid, i) => ({ person_id: pid, share_cents: shares[i] }))
+    });
+  } catch (e) {
+    return setMsg("exp-msg", "Erro: " + e.message, false);
+  }
+  $("exp-desc").value = "";
+  $("exp-amount").value = "";
+  setMsg("exp-msg", "Despesa lançada! ✅", true);
+  await refresh();
+});
+
+async function deleteExpense(id) {
+  if (!confirm("Apagar esta despesa?")) return;
+  try {
+    await rpc("delete_expense", { p_code: currentEvent.code, p_expense_id: id });
+  } catch (e) {
+    return alert("Erro: " + e.message);
+  }
+  await refresh();
+}
+
+/* ---------- acerto ---------- */
+async function registerPayment(fromId, toId, amountCents) {
+  try {
+    await rpc("add_settlement", {
+      p_code: currentEvent.code, p_from: fromId, p_to: toId,
+      p_amount_cents: amountCents
+    });
+  } catch (e) {
+    return alert("Erro: " + e.message);
+  }
+  await refresh();
+}
+async function deletePayment(id) {
+  if (!confirm("Desfazer este pagamento registrado?")) return;
+  try {
+    await rpc("delete_settlement", { p_code: currentEvent.code, p_settlement_id: id });
+  } catch (e) {
+    return alert("Erro: " + e.message);
+  }
+  await refresh();
+}
+
+function buildSummary(transfers) {
+  const lines = [`🧾 *${currentEvent.name}* — acerto da conta (código ${currentEvent.code})`, ""];
+  const food = expenses.filter(e => e.category === "comida").reduce((a, e) => a + e.amount_cents, 0);
+  const drink = expenses.filter(e => e.category === "bebida").reduce((a, e) => a + e.amount_cents, 0);
+  lines.push(`🍽️ Comida: ${formatBRL(food)}`, `🍺 Bebida: ${formatBRL(drink)}`, `Total: ${formatBRL(food + drink)}`, "");
+  if (transfers.length === 0) lines.push("✅ Tudo acertado, ninguém deve nada!");
+  else {
+    lines.push("💸 *Quem paga para quem:*");
+    for (const t of transfers)
+      lines.push(`• ${personName(t.from)} → ${personName(t.to)}: ${formatBRL(t.amountCents)}`);
+  }
+  return lines.join("\n");
+}
+
+/* ---------- renderização ---------- */
+function renderAll() {
+  // Totais
+  const food = expenses.filter(e => e.category === "comida").reduce((a, e) => a + e.amount_cents, 0);
+  const drink = expenses.filter(e => e.category === "bebida").reduce((a, e) => a + e.amount_cents, 0);
+  $("total-food").textContent = formatBRL(food);
+  $("total-drink").textContent = formatBRL(drink);
+  $("total-all").textContent = formatBRL(food + drink);
+
+  // Pessoas
+  $("people-list").innerHTML = people.map(p => p.active === false ? `
+    <div class="person">
+      <span class="grow name" style="color:var(--muted)">${esc(p.name)}</span>
+      <span class="badge nodrink">removida</span>
+    </div>` : `
+    <div class="person">
+      <span class="grow name">${esc(p.name)}</span>
+      <button class="badge ${p.drinks ? "drink" : "nodrink"}" data-toggle-drinks="${p.id}"
+        title="Toque para alternar" style="border:none;cursor:pointer;width:auto;margin:0;">
+        ${p.drinks ? "🍺 bebe" : "não bebe"}</button>
+      <button class="del" data-del-person="${p.id}" title="Remover">✕</button>
+    </div>`).join("") || '<p class="hint">Nenhuma pessoa ainda. Adicione o grupo abaixo.</p>';
+  document.querySelectorAll("[data-del-person]").forEach(b =>
+    b.addEventListener("click", () => deletePerson(b.dataset.delPerson)));
+  document.querySelectorAll("[data-toggle-drinks]").forEach(b =>
+    b.addEventListener("click", () => toggleDrinks(b.dataset.toggleDrinks)));
+
+  // Formulário de despesa
+  const payerSel = $("exp-payer");
+  const prevPayer = payerSel.value;
+  payerSel.innerHTML = activePeople().map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+  if (activePeople().some(p => p.id === prevPayer)) payerSel.value = prevPayer;
+  renderParticipants();
+
+  // Despesas
+  $("expenses-list").innerHTML = expenses.map(e => `
+    <div class="expense">
+      <div class="grow">
+        <div class="name">${esc(e.description)}</div>
+        <div class="detail">${esc(personName(e.payer_id))} pagou · divide entre ${e.shares.length} pessoa(s)</div>
+      </div>
+      <span class="badge ${e.category === "comida" ? "food" : "drink"}">${e.category === "comida" ? "🍽️ comida" : "🍺 bebida"}</span>
+      <span class="amount">${formatBRL(e.amount_cents)}</span>
+      <button class="del" data-del-expense="${e.id}" title="Apagar">✕</button>
+    </div>`).join("") || '<p class="hint">Nenhuma despesa lançada ainda.</p>';
+  document.querySelectorAll("[data-del-expense]").forEach(b =>
+    b.addEventListener("click", () => deleteExpense(b.dataset.delExpense)));
+
+  // Saldos e acerto
+  const balances = computeBalances(people, expenses, settlements);
+  $("balances-list").innerHTML = people.map(p => {
+    const v = balances.get(p.id) || 0;
+    const cls = v > 0 ? "pos" : v < 0 ? "neg" : "";
+    const txt = v > 0 ? "recebe " + formatBRL(v) : v < 0 ? "paga " + formatBRL(-v) : "zerado";
+    return `<div class="person"><span class="grow name">${esc(p.name)}</span>
+            <span class="amount ${cls}">${txt}</span></div>`;
+  }).join("") || '<p class="hint">Adicione pessoas para ver os saldos.</p>';
+
+  const transfers = simplifyDebts(balances);
+  $("settlement-list").innerHTML = transfers.length ? transfers.map((t, i) => `
+    <div class="transfer">
+      <div class="grow"><b>${esc(personName(t.from))}</b> → <b>${esc(personName(t.to))}</b></div>
+      <span class="amount">${formatBRL(t.amountCents)}</span>
+      <button class="small" data-pay="${i}">Registrar Pix feito</button>
+    </div>`).join("")
+    : '<p class="hint">✅ Tudo acertado, ninguém deve nada!</p>';
+  document.querySelectorAll("[data-pay]").forEach(b =>
+    b.addEventListener("click", () => {
+      const t = transfers[Number(b.dataset.pay)];
+      registerPayment(t.from, t.to, t.amountCents);
+    }));
+
+  $("btn-copy-summary").onclick = async () => {
+    await navigator.clipboard.writeText(buildSummary(transfers));
+    setMsg("summary-msg", "Resumo copiado! É só colar no grupo do WhatsApp. ✅", true);
+  };
+
+  // Pagamentos registrados
+  $("payments-card").classList.toggle("hidden", settlements.length === 0);
+  $("payments-list").innerHTML = settlements.map(s => `
+    <div class="transfer">
+      <div class="grow">${esc(personName(s.from_person))} pagou para ${esc(personName(s.to_person))}</div>
+      <span class="amount pos">${formatBRL(s.amount_cents)}</span>
+      <button class="del" data-del-payment="${s.id}" title="Desfazer">✕</button>
+    </div>`).join("");
+  document.querySelectorAll("[data-del-payment]").forEach(b =>
+    b.addEventListener("click", () => deletePayment(b.dataset.delPayment)));
+}
+
+/* ---------- início ---------- */
+(function init() {
+  const cfg = loadConfig();
+  if (cfg && cfg.url && cfg.key) {
+    connect(cfg.url, cfg.key);
+    renderRecent();
+    show("screen-home");
+  } else {
+    show("screen-config");
+  }
+})();
+</script>
+</body>
+</html>
